@@ -87,14 +87,22 @@ create policy "participantes_leer"   on public.participants for select to authen
 create policy "participantes_unirse" on public.participants for insert to authenticated with check (user_id = (select auth.uid()));
 
 -- Votos: cada persona vota por sí misma, solo en la pregunta abierta en ese momento
-drop policy if exists "votos_leer"  on public.votes;
-drop policy if exists "votos_votar" on public.votes;
+drop policy if exists "votos_leer"   on public.votes;
+drop policy if exists "votos_votar"  on public.votes;
+drop policy if exists "votos_borrar" on public.votes;
 create policy "votos_leer"  on public.votes for select to authenticated using (true);
 create policy "votos_votar" on public.votes for insert to authenticated with check (
   user_id = (select auth.uid())
   and exists (
     select 1 from public.sessions s
     where s.code = session_code and s.state = 'question' and s.current = question
+  )
+);
+-- Botón "Reiniciar": solo el presentador que creó la sesión puede borrar sus votos
+create policy "votos_borrar" on public.votes for delete to authenticated using (
+  exists (
+    select 1 from public.sessions s
+    where s.code = session_code and s.host_id = (select auth.uid())
   )
 );
 

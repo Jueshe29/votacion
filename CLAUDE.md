@@ -34,14 +34,21 @@ Autor: **Juan Esteban Herrera**, residente de medicina interna (HUSI). Se usa en
 
 ## Reglas de diseño (no cambiar sin pedirlo)
 
-- Estilo **formal**, paleta **azul**, **fondo claro** (`--bg: #F4F7FC`, texto azul marino `#0B1F44`).
-- Colores de las opciones A–F: `#2563EB`, `#0891B2`, `#4F46E5`, `#0F766E`, `#1E40AF`, `#7C3AED`.
-- En todas las pantallas, abajo a la derecha, debe verse el texto pequeño **"Creado por Juan Esteban Herrera"** (`.credit`).
+- Tema **navideño de Medicina Interna Javeriana**: fondo crema (`--bg: #FBF9F5`), rojo `#B3121F` (acento y botones), azul marino `#14296B` (texto) y dorado `#B8862B`.
+- Colores de las opciones A–F: `#B3121F`, `#14296B`, `#1F6B3A`, `#A8741A`, `#2B59C3`, `#7A1E48`.
+- Imágenes en `img/`: `banner.webp` (escudo + "Medicina Interna Javeriana", usado en inicio, sala de espera y transiciones) y `escudo.webp` (solo el escudo, clase `.crest`).
+- En todas las pantallas, abajo a la derecha, debe verse **"Creado por Juan Esteban Herrera"** en tamaño grande y legible (`.credit`).
 - Efectos al mostrar resultados:
   - Las barras crecen de forma escalonada y los números van subiendo.
-  - La respuesta correcta se resalta en verde con un check y confeti.
-  - Si la pregunta no tiene respuesta correcta, se resalta la opción "Más votada".
+  - Luego aparece el **podio** (top 3, los empates comparten puesto) con el escudo, serpentinas (`streamers()`) y confeti (`celebrate()`).
+  - Entre preguntas hay una transición con el banner (`playTransition()`).
 - Toda la interfaz va **en español**.
+
+## Encuesta única
+
+- La app se usa para **una sola encuesta**: las 15 preguntas están fijas en `SURVEY` (en `index.html`). No hay editor de preguntas ni respuestas correctas.
+- **Reiniciar** (presentador) vuelve la sesión a `lobby` y borra los votos con `B.clearVotes()`. Necesita la política `votos_borrar` de `schema.sql`. El código y el QR no cambian.
+- Realtime no envía la columna `questions` en los UPDATE (es grande y Postgres la omite si no cambió): el cliente conserva la que ya tenía.
 
 ## Cómo probar
 
