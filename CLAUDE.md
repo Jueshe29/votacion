@@ -52,6 +52,8 @@ Autor: **Juan Esteban Herrera**, residente de medicina interna (HUSI). Se usa en
 - La app se usa para **una sola encuesta**: las 15 preguntas están fijas en `SURVEY` (en `index.html`). No hay editor de preguntas ni respuestas correctas.
 - **Reiniciar** (presentador) vuelve la sesión a `lobby`, suma 1 a `sessions.resets` y borra votos y participantes con `B.clearSession()`. Necesita la columna `resets` y las políticas `votos_borrar` y `participantes_borrar` de `schema.sql`. El QR no cambia; los celulares abiertos ven "La votación se reinició" y deben tocar **Volver a entrar** (`V.joined` < `s.resets`).
 - Mientras carga, y en la sala de espera del celular, se muestra el banner completo (`.v-banner`).
+- **Escala (plan gratuito: 200 conexiones, ~100 mensajes en vivo por segundo):** los celulares usan el modo liviano (`B.setLite(true)`): solo escuchan la tabla `sessions` y consultan los votos con `B.getVotes()` (su propio voto al empezar cada pregunta y todos al mostrar resultados), con un respaldo que consulta la sesión cada 8 s. Solo el proyector escucha `votes` y `participants`. No hacer que los celulares escuchen los votos en vivo.
+- Supabase limita los inicios de sesión anónimos a 30 por hora por IP por defecto: para un evento en una misma WiFi hay que subirlo en Authentication → Rate Limits.
 - Realtime no envía la columna `questions` en los UPDATE (es grande y Postgres la omite si no cambió): el cliente conserva la que ya tenía.
 
 ## Cómo probar

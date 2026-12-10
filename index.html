@@ -534,8 +534,12 @@ async function supabaseBackend() {
   const COLS = { title: 'title', duration: 'duration', questions: 'questions', current: 'current', state: 'state', resets: 'resets' };
   const addVote = (st, r) => { (st.votes[r.question] ||= {})[r.user_id] = r.choice; };
 
-  // Una "tienda" en memoria por sesión, alimentada por consultas + Realtime
+  // Una "tienda" en memoria por sesión, alimentada por consultas + Realtime.
+  // Modo liviano (celulares): solo se escucha la tabla de sesiones. Así cada voto
+  // genera un único mensaje en vivo (para el proyector) y no uno por cada celular,
+  // lo que mantiene la app dentro del límite de mensajes del plan gratuito.
   const stores = new Map();
+  let lite = false, poll = null;
   function derive(path) {
     const [kind, code, q, u] = path.split('/'); const st = stores.get(code); if (!st) return null;
     if (kind === 'sessions') return st.session;
@@ -547,6 +551,11 @@ async function supabaseBackend() {
     st.subs.forEach(s => { const v = derive(s.path), j = JSON.stringify(v); if (j !== s.last) { s.last = j; s.cb(v == null ? null : JSON.parse(j)); } });
   }
   async function refresh(st) {
+    if (lite) {
+      const s = await sb.from('sessions').select('*').eq('code', st.code).maybeSingle();
+      if (s.error) { console.error(s.error); return; }
+      st.session = toSession(s.data); st.loaded = true; notify(st); return;
+    }
     const [s, p, v] = await Promise.all([
       sb.from('sessions').select('*').eq('code', st.code).maybeSingle(),
       sb.from('participants').select('user_id').eq('session_code', st.code),
@@ -576,12 +585,15 @@ async function supabaseBackend() {
           }
           if (st.session?.state === 'lobby') st.votes = {};  // al reiniciar, los votos se borraron en el servidor
           notify(st);
-        })
+        });
+    if (!lite) st.channel
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'participants', filter: `session_code=eq.${code}` },
         ({ new: r }) => { st.parts[r.user_id] = true; notify(st); })
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'votes', filter: `session_code=eq.${code}` },
-        ({ new: r }) => { addVote(st, r); notify(st); })
-      .subscribe(status => { if (status === 'SUBSCRIBED') refresh(st); });
+        ({ new: r }) => { addVote(st, r); notify(st); });
+    st.channel.subscribe(status => { if (status === 'SUBSCRIBED') refresh(st); });
+    // Respaldo en el celular: si la conexión en vivo se corta, cada 8 s se consulta el estado
+    if (lite && !poll) poll = setInterval(() => { if (document.visibilityState === 'visible') stores.forEach(refresh); }, 8000);
     refresh(st);
     return st;
   }
@@ -590,6 +602,13 @@ async function supabaseBackend() {
 
   return {
     mode: 'supabase', uid,
+    setLite(v) { lite = v; },
+    // Votos de una pregunta ({ uid: opción }); con u, solo el voto de esa persona
+    async getVotes(code, q, u) {
+      let req = sb.from('votes').select('user_id,choice').eq('session_code', code).eq('question', q);
+      if (u) req = req.eq('user_id', u);
+      const out = {}; check(await req).forEach(r => { out[r.user_id] = r.choice; }); return out;
+    },
     async get(path) {
       const [kind, code] = path.split('/');
       if (kind === 'sessions') return toSession(check(await sb.from('sessions').select('*').eq('code', code).maybeSingle()));
@@ -664,6 +683,8 @@ function demoBackend() {
   if (!uid) { uid = 'u' + Math.random().toString(36).slice(2, 10); sessionStorage.setItem('vv-demo-uid', uid); }
   return {
     mode: 'demo', uid,
+    setLite() {},
+    getVotes: async (code, q, u) => { const v = getAt(load(), `votes/${code}/${q}`) || {}; return u ? (v[u] != null ? { [u]: v[u] } : {}) : v; },
     get: async p => getAt(load(), p),
     set: async (p, v) => write(t => setAt(t, p, v)),
     setOnce: async (p, v) => { if (getAt(load(), p) != null) throw new Error('Ya votaste'); write(t => setAt(t, p, v)); },
@@ -1015,16 +1036,24 @@ async function voterApp(code) {
   V = { code, s: s0, key: null, votes: {}, vq: null, unVotes: null, pending: null, timer: null, joined: s0.resets || 0 };
   B.set(`participants/${code}/${B.uid}`, { t: B.ts() }).catch(() => {});
   $app.onclick = voterClick;
+  B.setLite(true);  // el celular solo escucha la sesión; los votos los consulta cuando los necesita
   B.on('sessions/' + code, s => { V.s = s; renderVoter(); });
 }
 const myVote = () => { const v = V.votes?.[B.uid]; return v != null ? Number(v) : V.pending; };
 function renderVoter(force) {
   const s = V.s;
   if (!s) { clearInterval(V.timer); $app.innerHTML = vShell(`<div class="center-state"><h2>Sesión no disponible</h2><p class="muted">El presentador cerró esta sesión.</p></div>`, '', V.code); return; }
-  if (s.state === 'lobby' && V.vq != null) { V.unVotes && V.unVotes(); V.unVotes = null; V.vq = null; V.votes = {}; V.pending = null; }  // se reinició
+  if (s.state === 'lobby' && V.vq != null) { V.vq = null; V.votes = {}; V.pending = null; V.resQ = null; }  // se reinició
   if (s.current >= 0 && s.current !== V.vq) {
-    V.unVotes && V.unVotes(); V.vq = s.current; V.votes = {}; V.pending = null;
-    V.unVotes = B.on(`votes/${V.code}/${s.current}`, v => { V.votes = v || {}; renderVoter(); });
+    // Pregunta nueva: se consulta una sola vez si esta persona ya votó (p. ej. si recargó la página)
+    const q = s.current; V.vq = q; V.votes = {}; V.pending = null; V.resQ = null;
+    B.getVotes(V.code, q, B.uid).then(v => { if (V.vq === q && v[B.uid] != null) { V.votes = { ...V.votes, ...v }; renderVoter(); } }).catch(() => {});
+  }
+  // Resultados: se cargan los votos de la pregunta una sola vez
+  if (s.state === 'results' && V.resQ !== s.current) {
+    const q = s.current; V.resQ = q; V.resReady = false;
+    B.getVotes(V.code, q).then(v => { if (V.resQ === q) { V.votes = v; V.resReady = true; renderVoter(true); } })
+      .catch(() => { if (V.resQ === q) { V.resReady = true; renderVoter(true); } });
   }
   const my = myVote(), dur = 0;  // sin temporizador
   const timeUp = s.state === 'question' && dur > 0 && s.startedAt && (dur - (B.now() - s.startedAt) / 1000) <= 0;
@@ -1053,6 +1082,8 @@ function renderVoter(force) {
       ${dur ? '<div class="vprog"><i id="vprog"></i></div>' : ''}
       <h2 class="vq">${esc(q.text)}</h2>
       <div class="vopts">${opts.map((o, j) => `<button class="vopt" style="--c:${COLORS[j]};--i:${j}" data-vote="${j}"><span class="badge">${LETTERS[j]}</span><span>${esc(o)}</span></button>`).join('')}</div>`;
+  } else if (s.state === 'results' && !V.resReady) {
+    inner = `<div class="center-state"><div class="spinner"></div><h2>¡Llegó el resultado!</h2><p class="muted">Mira la pantalla principal…</p></div>`;
   } else if (s.state === 'results') {
     const c = Number(q.correct ?? -1);
     const pick = j => `<div class="picked"><span class="badge" style="--c:${COLORS[j]}">${LETTERS[j]}</span><span>${esc(opts[j])}</span></div>`;
