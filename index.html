@@ -700,8 +700,7 @@ const SURVEY = {
     ['Doctor House: se saca el diagnóstico más difícil.', ['Javier Garzón', 'Mayra Arenas', 'Sebastián Gil', 'Pilar Alarcón']],
   ].map(([text, options]) => ({ text, options, correct: -1 })),
 };
-const DUR_KEY = 'vv-duration';
-let duration = +(localStorage.getItem(DUR_KEY) ?? 30), resumeInfo = null;
+let resumeInfo = null;
 
 async function presenterApp() {
   resumeInfo = null;
@@ -723,14 +722,13 @@ function renderHome() {
     ${CREDITS}
     ${resumeInfo ? `<div class="banner" style="margin-top:18px"><div><b>Tienes una votación ${stateTxt[resumeInfo.s.state] || ''}</b><span>Código ${esc(resumeInfo.code)}</span></div>
       <div class="row"><button class="btn btn-ghost" data-act="discard">Empezar otra</button><button class="btn btn-primary" data-act="resume">Continuar</button></div></div>` : ''}
-    <div class="home-bar"><h2>${qs.length} preguntas</h2>
-      <div class="field" style="min-width:220px"><label>Tiempo por pregunta</label><select data-f="duration">${[0, 15, 20, 30, 45, 60, 90].map(s => `<option value="${s}" ${duration === s ? 'selected' : ''}>${s ? s + ' segundos' : 'Sin límite'}</option>`).join('')}</select></div></div>
+    <div class="home-bar"><h2>${qs.length} preguntas</h2></div>
     <div class="cat-grid">${qs.map((q, i) => `<div class="cat" style="--i:${i}"><span class="sum-n">${i + 1}</span><span>${esc(q.text)}<small>${q.options.map(esc).join(' · ')}</small></span></div>`).join('')}</div>
     <div class="startbar"><div><b>Votación navideña</b><span class="mode-tag">${B.mode === 'demo' ? 'Modo demostración · sin Supabase' : 'Conectado a Supabase'}</span><div class="error-msg" id="err"></div></div>
       <button class="btn btn-primary btn-lg" data-act="start">Iniciar votación →</button></div>
   </div>`;
   $app.oninput = null;
-  $app.onchange = e => { if (e.target.dataset.f === 'duration') { duration = +e.target.value; localStorage.setItem(DUR_KEY, duration); } };
+  $app.onchange = null;
   $app.onclick = homeClick;
   document.onkeydown = null;
 }
@@ -749,7 +747,7 @@ async function startSession(btn) {
   try {
     let code;
     for (let k = 0; k < 8; k++) { code = genCode(); if (!(await B.get('sessions/' + code))) break; }
-    await B.set('sessions/' + code, { hostUid: B.uid, title: SURVEY.title, duration, questions: SURVEY.questions, current: -1, state: 'lobby', createdAt: B.ts() });
+    await B.set('sessions/' + code, { hostUid: B.uid, title: SURVEY.title, duration: 0, questions: SURVEY.questions, current: -1, state: 'lobby', createdAt: B.ts() });
     hostSession(code);
   } catch (err) {
     console.error(err); btn.disabled = false; btn.textContent = 'Iniciar votación →';
@@ -806,11 +804,7 @@ function updateCounts() {
   const pl = $app.querySelector('#plabel'); if (pl) pl.textContent = nP === 1 ? 'participante conectado' : 'participantes conectados';
   const ac = $app.querySelector('#acount'); if (ac && H.s?.state === 'question') ac.textContent = nV;
   const pi = $app.querySelector('#pinfo'); if (pi) pi.textContent = `de ${nP} participante${nP === 1 ? '' : 's'}`;
-  // Si todos respondieron, se muestran los resultados automáticamente
-  if (H.s?.state === 'question' && nP > 0 && nV >= nP && !H.revealing) {
-    H.revealing = true; const k = H.key;
-    setTimeout(() => { if (H && H.key === k) B.update('sessions/' + H.code, { state: 'results' }); }, 900);
-  }
+  // Sin temporizador ni avance automático: el presentador pulsa "Mostrar resultados"
 }
 function stageTop(s, extra = '', ended = false) {
   return `<header class="topbar"><div class="mini-brand">${CREST}<span class="t">${esc(s.title)}</span></div>
@@ -839,7 +833,7 @@ function setTimer(rem, dur) {
   fg.style.strokeDashoffset = 175.93 * (1 - r / dur); num.textContent = Math.ceil(r); t.classList.toggle('low', r <= 5);
 }
 function viewQuestion(s) {
-  const qs = toArr(s.questions), q = qs[s.current], opts = toArr(q.options), dur = +s.duration || 0;
+  const qs = toArr(s.questions), q = qs[s.current], opts = toArr(q.options), dur = 0;  // sin temporizador
   $app.innerHTML = `<div class="stage">${stageTop(s, `<span class="chip">Pregunta <b>${s.current + 1}</b> de ${qs.length}</span>`)}
     <h2 class="question">${esc(q.text)}</h2>
     <div class="tiles">${opts.map((o, j) => `<div class="tile" style="--c:${COLORS[j]};--i:${j}"><span class="badge">${LETTERS[j]}</span><span>${esc(o)}</span></div>`).join('')}</div>
@@ -1032,7 +1026,7 @@ function renderVoter(force) {
     V.unVotes && V.unVotes(); V.vq = s.current; V.votes = {}; V.pending = null;
     V.unVotes = B.on(`votes/${V.code}/${s.current}`, v => { V.votes = v || {}; renderVoter(); });
   }
-  const my = myVote(), dur = +s.duration || 0;
+  const my = myVote(), dur = 0;  // sin temporizador
   const timeUp = s.state === 'question' && dur > 0 && s.startedAt && (dur - (B.now() - s.startedAt) / 1000) <= 0;
   const kicked = (s.resets || 0) > V.joined;  // el presentador reinició: hay que volver a entrar
   const key = [s.state, s.current, my ?? '-', timeUp, kicked].join(':');

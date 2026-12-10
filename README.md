@@ -56,10 +56,10 @@ Es normal que esta clave quede visible en la página: es pública por diseño, y
 ## Paso 4 · Usarla en una sesión
 
 1. Abre tu enlace en el computador conectado al proyector.
-2. Las 15 preguntas ya vienen cargadas (están en `SURVEY`, dentro de `index.html`). Solo elige el tiempo por pregunta.
-3. **Iniciar votación** → aparecen el QR y el código. Verás cuántos participantes se van uniendo.
+2. Las 15 preguntas ya vienen cargadas (están en `SURVEY`, dentro de `index.html`). No hay temporizador.
+3. **Iniciar votación** → aparece el QR. Verás cuántos participantes se van uniendo.
 4. **Comenzar** → aparece la transición con el escudo, luego la pregunta se proyecta y los celulares muestran las opciones.
-5. Los resultados se muestran solos cuando se acaba el tiempo o cuando todos han respondido. También puedes mostrarlos con **Mostrar resultados**. Después de las barras aparece el **podio** con la celebración.
+5. La pregunta queda abierta hasta que pulses **Mostrar resultados** (no hay temporizador ni avance automático). Después de las barras aparece el **podio** con la celebración.
 6. Al final verás los resultados finales con el ganador de cada pregunta y podrás descargarlos en CSV (se abre en Excel).
 7. **↺ Reiniciar** borra todos los votos y todos los participantes, y vuelve a la sala de espera. El QR no cambia. Quien tenga la página abierta verá "La votación se reinició" y debe tocar **Volver a entrar**; quien la haya cerrado vuelve a escanear el QR. Para que funcione, `schema.sql` debe estar ejecutado en su versión más reciente.
 
