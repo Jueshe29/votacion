@@ -199,10 +199,15 @@ textarea{min-height:64px;resize:vertical;font-size:1.05rem;font-weight:600;line-
 .question{font-size:clamp(1.8rem,3.3vw,3rem);font-weight:800;letter-spacing:-.02em;line-height:1.18;text-align:center;max-width:1150px;margin:3vh auto 4.5vh;color:var(--navy);animation:rise .6s ease both}
 .question.compact{font-size:clamp(1.4rem,2.4vw,2.2rem);margin:1vh auto 3.5vh}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:18px;max-width:1240px;width:100%;margin:0 auto}
-.tile{color:#fff;background:var(--c);background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 72%,#000));border-radius:20px;padding:26px 28px;display:flex;align-items:center;gap:20px;
-  font-size:clamp(1.1rem,1.8vw,1.6rem);font-weight:700;line-height:1.3;box-shadow:0 20px 36px -20px color-mix(in srgb,var(--c) 70%,#000),inset 0 1px 0 rgba(255,255,255,.25);
+.tile{color:#111827;background:#fff;border:1.5px solid #E6DCC8;border-radius:20px;padding:26px 28px;display:flex;align-items:center;gap:20px;
+  font-size:clamp(1.2rem,2vw,1.8rem);font-weight:700;line-height:1.3;box-shadow:0 18px 34px -22px rgba(20,41,107,.4);
   animation:rise .55s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--i)*100ms + 250ms)}
-.tile .badge,.vopt .badge{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.35)}
+.tile .badge,.vopt .badge{background:var(--navy);color:#fff;border:0}
+.credits-big{margin:22px 0 26px;display:flex;flex-direction:column;gap:14px;animation:rise .7s ease both .2s}
+.credits-big p{display:flex;flex-direction:column;gap:2px;line-height:1.15}
+.credits-big span{font-size:clamp(1rem,1.5vw,1.35rem);font-weight:700;color:var(--gold);text-transform:uppercase;letter-spacing:.1em}
+.credits-big b{font-size:clamp(1.6rem,2.8vw,2.6rem);font-weight:800;color:var(--navy);letter-spacing:-.01em}
+.credits-big p:first-child b{color:#9E0F1C}
 .tile .badge{width:56px;height:56px;font-size:1.5rem;border-radius:14px}
 .stage-foot{margin-top:auto;padding-top:28px;display:flex;justify-content:space-between;align-items:center;gap:20px;max-width:1240px;width:100%;margin-left:auto;margin-right:auto}
 .foot-mid{display:flex;align-items:center;gap:28px}
@@ -280,8 +285,8 @@ textarea{min-height:64px;resize:vertical;font-size:1.05rem;font-weight:600;line-
 .vprog i{display:block;height:100%;background:linear-gradient(90deg,#E25563,#B3121F);border-radius:99px;transition:width .25s linear}
 .vq{font-size:1.3rem;font-weight:700;line-height:1.38;margin:14px 0 20px;color:var(--navy);animation:rise .45s ease both}
 .vopts{display:flex;flex-direction:column;gap:12px}
-.vopt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;font-weight:700;font-size:1.05rem;line-height:1.3;color:#fff;border:0;border-radius:18px;padding:16px;
-  background:var(--c);background:linear-gradient(135deg,var(--c),color-mix(in srgb,var(--c) 72%,#000));box-shadow:0 14px 26px -16px color-mix(in srgb,var(--c) 80%,#000),inset 0 1px 0 rgba(255,255,255,.22);
+.vopt{display:flex;align-items:center;gap:14px;width:100%;text-align:left;font:inherit;font-weight:700;font-size:1.05rem;line-height:1.3;color:#111827;border:1.5px solid #E6DCC8;border-radius:18px;padding:16px;
+  background:#fff;box-shadow:0 10px 22px -16px rgba(20,41,107,.45);
   cursor:pointer;transition:transform .12s,opacity .35s,filter .35s,box-shadow .3s;animation:rise .45s cubic-bezier(.2,1,.3,1) both;animation-delay:calc(var(--i)*70ms + 100ms);-webkit-tap-highlight-color:transparent}
 .vopt:active{transform:scale(.97)}
 .vopts.locked .vopt{opacity:.3;filter:saturate(.3);pointer-events:none}
@@ -386,13 +391,17 @@ const supabaseConfig = {
 };
 
 /* ===================================================================== */
-const COLORS = ['#B3121F', '#14296B', '#1F6B3A', '#A8741A', '#2B59C3', '#7A1E48'];
+// Todas las opciones usan el mismo color (azul marino) para facilitar la lectura
+const COLORS = Array(6).fill('#14296B');
 const LETTERS = 'ABCDEF';
 const HOST_KEY = 'vv-host';
 const $app = document.getElementById('app');
 const baseUrl = location.origin + location.pathname;
 
 const CREST = '<span class="crest sm" role="img" aria-label="Escudo"></span>';
+const CREDITS = `<div class="credits-big">
+  <p><span>Preguntas creadas por:</span><b>Manuela Rodríguez y Manuelita Pardo</b></p>
+  <p><span>Página web creada por:</span><b>Juan Esteban Herrera</b></p></div>`;
 const CHECK = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>';
 const CROSS = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>';
 const I = {
@@ -706,6 +715,7 @@ function renderHome() {
   const stateTxt = { lobby: 'en sala de espera', question: 'en curso', results: 'en curso', ended: 'finalizada' };
   $app.innerHTML = `<div class="home">
     <div class="hero"><img src="img/banner.webp" alt="Medicina Interna Javeriana"></div>
+    ${CREDITS}
     ${resumeInfo ? `<div class="banner" style="margin-top:18px"><div><b>Tienes una votación ${stateTxt[resumeInfo.s.state] || ''}</b><span>Código ${esc(resumeInfo.code)}</span></div>
       <div class="row"><button class="btn btn-ghost" data-act="discard">Empezar otra</button><button class="btn btn-primary" data-act="resume">Continuar</button></div></div>` : ''}
     <div class="home-bar"><h2>${qs.length} preguntas</h2>
@@ -799,7 +809,7 @@ function updateCounts() {
 }
 function stageTop(s, extra = '', ended = false) {
   return `<header class="topbar"><div class="mini-brand">${CREST}<span class="t">${esc(s.title)}</span></div>
-    <div class="row">${extra}<span class="chip hide-sm">Código <b>${H.code}</b></span>
+    <div class="row">${extra}
     <button class="btn btn-ghost btn-sm" data-act="fs" title="Pantalla completa (F)">${I.fs}</button>
     <button class="btn btn-ghost btn-sm" data-act="reset" title="Borra todos los votos y vuelve a la sala de espera">↺ Reiniciar</button>
     ${ended ? '' : '<button class="btn btn-ghost btn-sm" data-act="end">Finalizar</button>'}</div></header>`;
@@ -808,9 +818,7 @@ function viewLobby(s) {
   $app.innerHTML = `<div class="stage lobby">${stageTop(s)}
     <div class="lobby-grid"><div class="join-info">
       <img src="img/banner.webp" alt="Medicina Interna Javeriana" style="width:100%;max-width:560px;border-radius:18px;margin-bottom:6px;animation:rise .6s ease both">
-      <p class="eyebrow">Únete desde tu celular</p>
-      <p class="lead" style="margin-top:8px">Escanea el código QR o entra a <span class="url">${esc(shortUrl())}</span> e ingresa el código:</p>
-      <div class="code-display">${[...H.code].map((c, i) => `<span style="--i:${i}">${c}</span>`).join('')}</div>
+      ${CREDITS}
       <div class="participants"><span class="pulse"></span><span><b id="pcount">0</b> <span id="plabel">participantes conectados</span></span></div>
       <div><button class="btn btn-primary btn-lg" data-act="begin" data-primary>Comenzar →</button></div>
     </div>
@@ -831,7 +839,7 @@ function viewQuestion(s) {
     <h2 class="question">${esc(q.text)}</h2>
     <div class="tiles">${opts.map((o, j) => `<div class="tile" style="--c:${COLORS[j]};--i:${j}"><span class="badge">${LETTERS[j]}</span><span>${esc(o)}</span></div>`).join('')}</div>
     <footer class="stage-foot">
-      <div class="join-mini"><div id="qrmini"></div><div><small>Únete con el código</small><b>${H.code}</b></div></div>
+      <div class="join-mini"><div id="qrmini"></div><div><small>¿Llegaste tarde?</small><b style="letter-spacing:0;font-size:1.1rem">Escanea para unirte</b></div></div>
       <div class="foot-mid">${dur ? timerHTML() : ''}<div class="answers"><b id="acount">0</b><span>respuestas<br><small id="pinfo"></small></span></div></div>
       <button class="btn btn-primary btn-lg" data-act="reveal" data-primary>Mostrar resultados</button>
     </footer></div>`;

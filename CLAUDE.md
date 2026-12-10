@@ -35,7 +35,9 @@ Autor: **Juan Esteban Herrera**, residente de medicina interna (HUSI). Se usa en
 ## Reglas de diseño (no cambiar sin pedirlo)
 
 - Tema **navideño de Medicina Interna Javeriana**: fondo crema (`--bg: #FBF9F5`), rojo `#B3121F` (acento y botones), azul marino `#14296B` (texto) y dorado `#B8862B`.
-- Colores de las opciones A–F: `#B3121F`, `#14296B`, `#1F6B3A`, `#A8741A`, `#2B59C3`, `#7A1E48`.
+- Las opciones de respuesta son **blancas con letra negra** (más fáciles de leer); la letra A–F va en un cuadro azul marino. No usar un color distinto por opción.
+- El público se une **solo con el QR**: no mostrar el código de letras ni la dirección `?unirse` en la proyección.
+- La pantalla de inicio y la sala de espera muestran en grande los créditos (`CREDITS`): "Preguntas creadas por: Manuela Rodríguez y Manuelita Pardo" y "Página web creada por: Juan Esteban Herrera".
 - Imágenes en `img/`: `banner.webp` (escudo + "Medicina Interna Javeriana", usado en inicio, sala de espera y transiciones) y `escudo.webp` (solo el escudo, clase `.crest`).
 - En todas las pantallas, abajo a la derecha, debe verse **"Creado por Juan Esteban Herrera"** en tamaño grande y legible (`.credit`).
 - Efectos al mostrar resultados:
