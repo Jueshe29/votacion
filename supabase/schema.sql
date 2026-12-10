@@ -17,6 +17,8 @@ create table if not exists public.sessions (
   started_at  timestamptz,
   created_at  timestamptz not null default now()
 );
+-- Cuántas veces se ha reiniciado la sesión (avisa a los celulares que deben volver a entrar)
+alter table public.sessions add column if not exists resets integer not null default 0;
 
 create table if not exists public.participants (
   session_code text not null references public.sessions (code) on delete cascade,
@@ -83,8 +85,16 @@ create policy "sesiones_eliminar" on public.sessions for delete to authenticated
 -- Participantes: cada persona solo se registra a sí misma
 drop policy if exists "participantes_leer"   on public.participants;
 drop policy if exists "participantes_unirse" on public.participants;
+drop policy if exists "participantes_borrar" on public.participants;
 create policy "participantes_leer"   on public.participants for select to authenticated using (true);
 create policy "participantes_unirse" on public.participants for insert to authenticated with check (user_id = (select auth.uid()));
+-- Botón "Reiniciar": solo el presentador de la sesión puede sacar a los participantes
+create policy "participantes_borrar" on public.participants for delete to authenticated using (
+  exists (
+    select 1 from public.sessions s
+    where s.code = session_code and s.host_id = (select auth.uid())
+  )
+);
 
 -- Votos: cada persona vota por sí misma, solo en la pregunta abierta en ese momento
 drop policy if exists "votos_leer"   on public.votes;

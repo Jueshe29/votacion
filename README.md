@@ -61,7 +61,7 @@ Es normal que esta clave quede visible en la página: es pública por diseño, y
 4. **Comenzar** → aparece la transición con el escudo, luego la pregunta se proyecta y los celulares muestran las opciones.
 5. Los resultados se muestran solos cuando se acaba el tiempo o cuando todos han respondido. También puedes mostrarlos con **Mostrar resultados**. Después de las barras aparece el **podio** con la celebración.
 6. Al final verás los resultados finales con el ganador de cada pregunta y podrás descargarlos en CSV (se abre en Excel).
-7. **↺ Reiniciar** borra todos los votos y vuelve a la sala de espera. El código y el QR no cambian, así que nadie tiene que volver a escanear. Para que funcione, `schema.sql` debe estar ejecutado en su versión más reciente.
+7. **↺ Reiniciar** borra todos los votos y todos los participantes, y vuelve a la sala de espera. El QR no cambia. Quien tenga la página abierta verá "La votación se reinició" y debe tocar **Volver a entrar**; quien la haya cerrado vuelve a escanear el QR. Para que funcione, `schema.sql` debe estar ejecutado en su versión más reciente.
 
 **Atajos de teclado:** `→`, `Espacio` o `Enter` avanzan al siguiente paso. `F` activa la pantalla completa.
 

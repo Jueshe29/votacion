@@ -70,6 +70,8 @@ body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0;
 /* ---------- Escudo ---------- */
 .crest{width:52px;height:62px;flex:none;background:url(img/escudo.webp) center/contain no-repeat;border-radius:10px}
 .crest.sm{width:40px;height:48px}
+.v-banner{display:block;width:100%;max-width:460px;height:auto;border-radius:18px;border:1px solid #EADFC8;box-shadow:0 22px 44px -28px rgba(20,41,107,.5);animation:rise .6s ease both;margin-bottom:6px}
+.loading{display:flex;flex-direction:column;align-items:center;gap:18px;padding:20px;width:100%;max-width:520px;text-align:center}
 .home{max-width:1100px;margin:0 auto;padding:28px 20px 130px}
 .hero{background:#fff;border:1px solid #EADFC8;border-radius:26px;overflow:hidden;box-shadow:0 30px 60px -36px rgba(20,41,107,.45);animation:rise .7s ease both}
 .hero img{display:block;width:100%;height:auto}
@@ -527,9 +529,9 @@ async function supabaseBackend() {
   const check = ({ data, error }) => { if (error) throw error; return data; };
   const toSession = r => r ? ({
     hostUid: r.host_id, title: r.title, duration: r.duration, questions: r.questions,
-    current: r.current, state: r.state, startedAt: r.started_at ? new Date(r.started_at).getTime() : null,
+    current: r.current, state: r.state, startedAt: r.started_at ? new Date(r.started_at).getTime() : null, resets: r.resets ?? 0,
   }) : null;
-  const COLS = { title: 'title', duration: 'duration', questions: 'questions', current: 'current', state: 'state' };
+  const COLS = { title: 'title', duration: 'duration', questions: 'questions', current: 'current', state: 'state', resets: 'resets' };
   const addVote = (st, r) => { (st.votes[r.question] ||= {})[r.user_id] = r.choice; };
 
   // Una "tienda" en memoria por sesión, alimentada por consultas + Realtime
@@ -613,12 +615,16 @@ async function supabaseBackend() {
       const data = check(await sb.from('sessions').update(row).eq('code', code).select().maybeSingle());
       const st = stores.get(code); if (st && data) { st.session = toSession(data); notify(st); }
     },
-    // Reiniciar: borra todos los votos de la sesión (requiere la política "votos_borrar" del script SQL)
-    async clearVotes(code) {
+    // Reiniciar: borra votos y participantes (requiere las políticas "votos_borrar" y "participantes_borrar" del script SQL)
+    async clearSession(code) {
       check(await sb.from('votes').delete().eq('session_code', code));
-      const left = check(await sb.from('votes').select('user_id').eq('session_code', code).limit(1));
-      if (left.length) throw new Error('Supabase no permitió borrar los votos. Vuelve a ejecutar supabase/schema.sql.');
-      const st = stores.get(code); if (st) { st.votes = {}; notify(st); }
+      check(await sb.from('participants').delete().eq('session_code', code));
+      const [v, p] = await Promise.all([
+        sb.from('votes').select('user_id').eq('session_code', code).limit(1),
+        sb.from('participants').select('user_id').eq('session_code', code).limit(1),
+      ]);
+      if (check(v).length || check(p).length) throw new Error('Supabase no permitió borrar los votos o los participantes. Vuelve a ejecutar supabase/schema.sql.');
+      const st = stores.get(code); if (st) { st.votes = {}; st.parts = {}; notify(st); }
     },
     async setOnce(path, choice) {
       const [, code, q, u] = path.split('/');
@@ -662,7 +668,7 @@ function demoBackend() {
     set: async (p, v) => write(t => setAt(t, p, v)),
     setOnce: async (p, v) => { if (getAt(load(), p) != null) throw new Error('Ya votaste'); write(t => setAt(t, p, v)); },
     update: async (p, obj) => write(t => { for (const [k, v] of Object.entries(obj)) setAt(t, p + '/' + k, v); }),
-    clearVotes: async code => write(t => setAt(t, 'votes/' + code, null)),
+    clearSession: async code => write(t => { setAt(t, 'votes/' + code, null); setAt(t, 'participants/' + code, null); }),
     on: (p, cb) => { const s = { p, cb, last: undefined }; subs.add(s); setTimeout(() => { if (!subs.has(s)) return; const v = getAt(load(), p); s.last = JSON.stringify(v); cb(v); }, 0); return () => subs.delete(s); },
     ts: () => Date.now(),
     now: () => Date.now(),
@@ -982,15 +988,16 @@ async function hostClick(e) {
     else if (act === 'details') removePodium();
     else if (act === 'end') { if (confirm('¿Finalizar la votación y ver los resultados finales?')) await B.update(path, { state: 'ended' }); }
     else if (act === 'reset') {
-      if (!confirm('¿Reiniciar la votación?\n\nSe borrarán TODOS los votos y se volverá a la sala de espera. Los celulares conectados no necesitan volver a escanear el QR.')) return;
+      if (!confirm('¿Reiniciar la votación?\n\nSe borrarán TODOS los votos y TODOS los participantes, y se volverá a la sala de espera. Cada persona tendrá que volver a entrar desde su celular.')) return;
       b.disabled = true; removePodium();
-      await B.update(path, { current: -1, state: 'lobby' });
-      await B.clearVotes(H.code);
+      await B.update(path, { current: -1, state: 'lobby', resets: (s.resets || 0) + 1 });
+      await B.clearSession(H.code);
+      H.parts = {}; updateCounts();
       toast('Votación reiniciada');
     }
     else if (act === 'fs') toggleFs();
     else if (act === 'csv') downloadCSV();
-  } catch (err) { console.error(err); b.disabled = false; toast('Error: ' + (/row-level security|permission/i.test(err.message) ? 'permiso denegado (revisa el script SQL).' : err.message)); }
+  } catch (err) { console.error(err); b.disabled = false; toast('Error: ' + (/row-level security|permission|resets/i.test(err.message) ? 'falta actualizar la base de datos: vuelve a ejecutar supabase/schema.sql.' : err.message)); }
 }
 
 /* =========================== VOTANTE (celular) =========================== */
@@ -1011,7 +1018,7 @@ async function voterApp(code) {
   let s0 = null;
   try { s0 = await B.get('sessions/' + code); } catch {}
   if (!s0) { voterJoin(`No encontramos una sesión con el código «${code}».`); return; }
-  V = { code, s: s0, key: null, votes: {}, vq: null, unVotes: null, pending: null, timer: null };
+  V = { code, s: s0, key: null, votes: {}, vq: null, unVotes: null, pending: null, timer: null, joined: s0.resets || 0 };
   B.set(`participants/${code}/${B.uid}`, { t: B.ts() }).catch(() => {});
   $app.onclick = voterClick;
   B.on('sessions/' + code, s => { V.s = s; renderVoter(); });
@@ -1027,14 +1034,19 @@ function renderVoter(force) {
   }
   const my = myVote(), dur = +s.duration || 0;
   const timeUp = s.state === 'question' && dur > 0 && s.startedAt && (dur - (B.now() - s.startedAt) / 1000) <= 0;
-  const key = [s.state, s.current, my ?? '-', timeUp].join(':');
+  const kicked = (s.resets || 0) > V.joined;  // el presentador reinició: hay que volver a entrar
+  const key = [s.state, s.current, my ?? '-', timeUp, kicked].join(':');
   if (key === V.key && !force) { if (s.state === 'results') updateMini(); return; }
   V.key = key; clearInterval(V.timer);
 
   const qs = toArr(s.questions), q = qs[s.current], opts = q ? toArr(q.options) : [];
   let inner = '';
-  if (s.state === 'lobby') {
-    inner = `<div class="center-state"><div class="rings"><span class="crest" style="width:76px;height:92px"></span></div><h2>¡Ya estás dentro!</h2>
+  if (kicked) {
+    inner = `<div class="center-state"><img class="v-banner" src="img/banner.webp" alt="Medicina Interna Javeriana"><h2>La votación se reinició</h2>
+      <p class="muted">Toca el botón para volver a entrar.</p>
+      <button class="btn btn-primary btn-lg" data-act="rejoin" style="margin-top:6px">Volver a entrar</button></div>`;
+  } else if (s.state === 'lobby') {
+    inner = `<div class="center-state"><img class="v-banner" src="img/banner.webp" alt="Medicina Interna Javeriana"><h2>¡Ya estás dentro!</h2>
       <p class="muted">Espera a que el presentador inicie la primera pregunta.</p><div class="dots"><i></i><i></i><i></i></div></div>`;
   } else if (s.state === 'question' && my != null) {
     inner = `<div class="center-state"><div class="sent-check"><svg viewBox="0 0 80 80"><circle cx="40" cy="40" r="36"/><path d="M24 41l11 11 22-24"/></svg></div>
@@ -1089,6 +1101,13 @@ function updateMini() {
   rows.forEach((r, j) => { const pct = total ? Math.round(counts[j] * 100 / total) : 0; r.querySelector('.mfill').style.width = pct + '%'; r.querySelector('.mpct').textContent = pct + '%'; });
 }
 async function voterClick(e) {
+  const r = e.target.closest('[data-act="rejoin"]');
+  if (r) {
+    r.disabled = true; r.textContent = 'Entrando…';
+    try { await B.set(`participants/${V.code}/${B.uid}`, { t: B.ts() }); V.joined = V.s?.resets || 0; renderVoter(true); }
+    catch (err) { console.error(err); r.disabled = false; r.textContent = 'Volver a entrar'; toast('No se pudo entrar. Intenta de nuevo.'); }
+    return;
+  }
   const b = e.target.closest('[data-vote]'); if (!b || myVote() != null) return;
   const j = +b.dataset.vote; V.pending = j;
   navigator.vibrate?.(25);
@@ -1099,7 +1118,7 @@ async function voterClick(e) {
 }
 /* =========================== Arranque =========================== */
 (async () => {
-  $app.innerHTML = '<div class="center-full"><div class="spinner"></div></div>';
+  $app.innerHTML = `<div class="center-full"><div class="loading"><img class="v-banner" src="img/banner.webp" alt="Medicina Interna Javeriana"><div class="spinner"></div><p class="muted">Cargando…</p></div></div>`;
   try { B = supabaseConfig.url && supabaseConfig.anonKey ? await supabaseBackend() : demoBackend(); }
   catch (e) {
     console.error(e);

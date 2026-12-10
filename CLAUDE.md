@@ -49,7 +49,8 @@ Autor: **Juan Esteban Herrera**, residente de medicina interna (HUSI). Se usa en
 ## Encuesta única
 
 - La app se usa para **una sola encuesta**: las 15 preguntas están fijas en `SURVEY` (en `index.html`). No hay editor de preguntas ni respuestas correctas.
-- **Reiniciar** (presentador) vuelve la sesión a `lobby` y borra los votos con `B.clearVotes()`. Necesita la política `votos_borrar` de `schema.sql`. El código y el QR no cambian.
+- **Reiniciar** (presentador) vuelve la sesión a `lobby`, suma 1 a `sessions.resets` y borra votos y participantes con `B.clearSession()`. Necesita la columna `resets` y las políticas `votos_borrar` y `participantes_borrar` de `schema.sql`. El QR no cambia; los celulares abiertos ven "La votación se reinició" y deben tocar **Volver a entrar** (`V.joined` < `s.resets`).
+- Mientras carga, y en la sala de espera del celular, se muestra el banner completo (`.v-banner`).
 - Realtime no envía la columna `questions` en los UPDATE (es grande y Postgres la omite si no cambió): el cliente conserva la que ya tenía.
 
 ## Cómo probar
